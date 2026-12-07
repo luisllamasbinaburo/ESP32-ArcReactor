@@ -1,0 +1,9 @@
+/build/
+/tools/simulator/build/
+/tools/simulator/frames/
+*.log
+.vs/
+.vscode/
+*.bin
+*.elf
+*.o

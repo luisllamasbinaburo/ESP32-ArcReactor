@@ -1,42 +1,39 @@
-# Desktop simulator
+# ArcReactor simulator
 
-The simulator compiles `ArcReactor.ino` and the real `Reactor.cpp`. A minimal
-M5Unified adapter supplies a 135 x 240 RGB565 framebuffer, a deterministic clock,
-and scripted button edges. It does not contain a second animation implementation.
+Runs the real sketch (`ArcReactor.ino`, `Reactor.cpp`, `Hud.cpp`) on a PC and generates the images of the README.
 
-Requirements: CMake 3.16+, a C++17 compiler, and ImageMagick 7 for encoding images.
-On Windows, install Visual Studio's Desktop development with C++ workload.
+## Build and run
 
+Needs CMake 3.10+, a C++17 compiler (Visual Studio 2022 on Windows, gcc/clang elsewhere) and ImageMagick 7 (`magick`).
 From the repository root:
-
-```powershell
-.\tools\simulator\make_images.ps1
-```
-
-On Linux/macOS, with a C++17 toolchain and ImageMagick:
 
 ```sh
 bash tools/simulator/make_images.sh
 ```
 
-Only Windows/MSVC has been verified locally. To build without ImageMagick:
+Or by hand:
 
 ```sh
-cmake -S . -B build
-cmake --build build --config Release
-ctest --test-dir build -C Release --output-on-failure
+cmake -S tools/simulator -B tools/simulator/build
+cmake --build tools/simulator/build --config Release
+tools/simulator/build/Release/arc_sim.exe out     # build/arc_sim on Linux / macOS
 ```
 
-Run `build/Release/arc_sim.exe build/frames` on Windows, or
-`build/arc_sim build/frames` with a single-configuration generator.
-The executable creates 150 numbered PPM frames sampled at 25 fps, plus
-`reactor.ppm`, `surge.ppm`, and `quiet.ppm`. It checks that both sketch buttons,
-the display transfer, and RGB565 byte-swap configuration are exercised.
+## Output
 
-The image scripts generate a six-second looping `demo.gif` at 2x nearest-neighbor
-scale and three PNG captures at 3x scale. All four files go to `docs/images`.
-The GIF uses a shared 256-color palette without dithering, so quantization does
-not introduce temporal color flicker.
-The GIF shows normal operation; surge and quiet mode are separate still captures.
-Frame timing in this host adapter is synthetic. It does not measure SPI transfer
-speed, battery life, or ESP32 frame rate.
+| File | Content |
+|---|---|
+| `frames/frame-NNN.png` | every frame of the demo session (20 fps), turned into `docs/images/demo.gif` |
+| `ignition.png` | five steps of the ignition sequence |
+| `modes.png` | online, surge, low power, HUD hidden, offline |
+| `palettes.png` | the six colors |
+| `closeup.png` | the reactor alone at 320 x 320 |
+
+## How it works
+
+- `fake/Arduino.h` and `fake/M5Unified.h` implement only what the sketch uses: a 135 x 240 RGB565 screen,
+  buttons with click / hold events, IMU, battery level and a silent speaker.
+- Time only advances when the simulator says so, so every run produces exactly the same frames.
+- `main.cpp` includes the `.ino`, presses the buttons and tilts the device on a timeline, and draws the screen inside
+  an M5StickC Plus body (just the shape).
+- The script checks that every state was reached (ignition, surge, low power, HUD hidden, offline) and fails otherwise.

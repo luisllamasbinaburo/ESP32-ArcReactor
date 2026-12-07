@@ -1,139 +1,153 @@
 # ESP32-ArcReactor
 
-A luminous, procedural arc reactor for the M5StickC Plus: copper windings, machined titanium, and a breathing blue-white core.
+A glowing, fully procedural arc reactor for the M5StickC Plus, with an ignition sequence, power surges, six colors and reflections that follow the tilt of the device.
 
-<p align="center"><img src="docs/images/demo.gif" width="270" alt="Animated arc reactor with ten copper coils and circulating cyan light"></p>
+<p align="center">
+  <img src="docs/images/demo.gif" width="326" alt="Arc reactor on an M5StickC Plus: ignition, surge, color changes and shutdown">
+</p>
 
-![ESP32](https://img.shields.io/badge/platform-ESP32-blue)
-![Arduino](https://img.shields.io/badge/framework-Arduino-00979D)
-![M5Unified](https://img.shields.io/badge/display-M5Unified-orange)
-![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-blue)
+<p align="center">
+  <img src="https://img.shields.io/badge/platform-ESP32-blue" alt="ESP32">
+  <img src="https://img.shields.io/badge/device-M5StickC%20Plus-orange" alt="M5StickC Plus">
+  <img src="https://img.shields.io/badge/framework-Arduino-00979D" alt="Arduino">
+  <img src="https://img.shields.io/badge/license-Apache--2.0-green" alt="Apache-2.0">
+</p>
 
-The reactor is drawn from geometry and light. There are no stored animation frames,
-video clips, downloaded textures, or network dependencies. The desktop preview runs
-the same sketch and renderer as the ESP32.
+Ten copper coils, translucent light blocks, a gunmetal ring and a honeycomb core, all drawn from math on a 135 x 240 screen.
+There are no images or video frames in the firmware: every pixel is shaded each frame from a cached geometry, a light
+direction and the state of the reactor. Clip it to your shirt and press A.
 
 ## Features
 
-- Ten ribbed copper coils, radial bridges, recessed raceways, and slotted fasteners.
-- A blue-white core with subtle moving interference, soft bloom, and a luminous rim.
-- Counter-rotating energy sweeps and a gentle, continuous breathing cycle.
-- A smooth 1.8-second power surge and a quiet mode with quarter-speed motion.
-- A compact instrument display with a moving field indicator.
-- Geometry cached at startup; no allocations or per-pixel trigonometry during rendering.
-- Arduino-independent C++ renderer and a deterministic desktop simulator.
+- **Ignition sequence**: the core strikes like a fluorescent tube, the chamber follows, the ten blocks light up one by one clockwise and the reactor locks in with a pulse.
+- **Power surge** with a shockwave that runs across the metal.
+- **Shutdown** in reverse, with a flickering core that fades last.
+- **Six colors**: cyan, ice, amber, crimson, venom and violet. The HUD follows the color.
+- **Tilt lighting**: move the device and the highlights slide over the copper and the bezels.
+- **Real battery level** in the HUD; under 15 % the reactor goes into *low power* (dimmer, with brownouts).
+- **Sound effects** on the built-in buzzer (rising whine, surge chirp, power-down).
+- **Prop mode**: hide the HUD and leave the reactor alone on a black screen.
+- Desktop **simulator** that runs the real sketch and generates every image in this README.
 
 <p align="center">
-  <img src="docs/images/reactor.png" width="180" alt="Normal reactor">
-  <img src="docs/images/surge.png" width="180" alt="Peak power surge">
-  <img src="docs/images/quiet.png" width="180" alt="Quiet field mode">
+  <img src="docs/images/ignition.png" width="860" alt="Ignition sequence in five steps">
 </p>
 
 ## How it works
 
-At startup, each pixel in the square reactor area receives a cached polar coordinate,
-an RGB565 material color, and emission and bloom masks. Radial bands define the
-housing, two light raceways, the windings, and the core. Ten angular sectors form
-the ribbed copper coils and the titanium bridges. A fixed upper-left light gives
-the bezel its bevels and the metal its depth.
+<img src="docs/images/closeup.png" width="240" align="right" alt="The reactor rendered at 320 x 320">
 
-Each frame combines those materials with periodic light. The inner and outer
-raceways carry broad, opposing energy sweeps. A smaller angular wave modulates
-the core and bloom. All normal motion shares a six-second period, so the demo
-loops continuously. Quiet mode changes phase speed without resetting the image.
+**Geometry, once.** At startup a function describes the reactor seen from the front, ring by ring: core lens with a
+honeycomb grille, polished bezel, light chamber with dark vanes, gunmetal ring, ten copper coils with their brackets,
+translucent blocks between them and the outer housing. For every pixel it stores the surface color, the surface normal,
+how much light it emits, which light group it belongs to and its polar coordinates (3 x 3 samples per pixel, so edges are smooth).
+The design is symmetric on both axes, so only one quadrant is stored (68 x 68 cells, ~65 KB) and mirrored.
 
-Button A adds a sine-squared brightness envelope. Its slope is zero at both ends;
-presses during an active surge are ignored so the brightness does not jump.
-The finished frame is RGB565. M5GFX scales it uniformly to the display and sends it
-in one image transfer, avoiding intermediate drawing on the panel.
+**Bloom, once.** The emitted light is blurred twice (a tight glow and a wide halo, three box blurs each) and stored per pixel,
+so the glow costs nothing at run time.
+
+**Shading, every frame.** Each pixel adds:
+
+- metal lit by a directional light: diffuse plus a Blinn specular highlight from a lookup table. The IMU moves the light;
+- reactor light reflected by the metal (copper turns cyan at the edges, like the real thing);
+- its own emission, tinted with the palette and pushed towards white in the hottest spots;
+- bloom and the surge shockwave.
+
+Overexposed channels spill into the others, so a hot core turns white instead of saturating to flat cyan.
+
+**Light groups.** Core, chamber, each of the ten blocks and the rim have their own level. Ignition, shutdown, surge and
+low power only change those twelve numbers; the idle animation (breathing, a sweep around the ring, a counter-rotating
+sweep in the chamber and ripples in the core) repeats exactly every 6 seconds.
 
 ## Hardware
 
 | Device | Status |
 |---|---|
-| M5StickC Plus | Compiles with ESP32 core 4.0.0; not tested on physical hardware |
+| M5StickC Plus | 🟡 compiles, not tested on hardware yet |
 
-No additional wiring is required. The sketch uses only the display and buttons.
-The composition is rendered at 135 x 240 in portrait orientation. It reads the
-actual display dimensions and preserves the aspect ratio when scaling.
-Other M5Unified devices are not claimed as verified targets.
+Nothing to wire: it uses the screen, buttons A and B, the IMU, the buzzer and the battery gauge.
+The sketch uses [M5Unified](https://github.com/m5stack/M5Unified), so other M5Stack devices should run it (larger screens get the
+image scaled), but they have not been compiled or tested.
 
 ## Controls
 
 | Input | Action |
 |---|---|
-| Button A | Trigger a 1.8-second power surge |
-| Button B | Toggle normal / quiet motion |
-| Reset | Return to normal motion |
+| A (click) | Power surge. When the reactor is off: ignition |
+| A (hold 0.8 s) | Shutdown |
+| B (click) | Next color |
+| B (hold 0.8 s) | Show / hide the HUD |
+| Tilt | Moves the reflections on the metal |
+
+<p align="center">
+  <img src="docs/images/modes.png" width="860" alt="Online, surge, low power, HUD hidden and offline">
+</p>
 
 ## Getting started
 
-1. In Arduino IDE, open **File → Preferences** and add
-   `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
-   to **Additional boards manager URLs**.
-2. Install **esp32 by Espressif Systems** in Boards Manager. The local verification
-   environment uses core **4.0.0**.
-3. Install **M5Unified 0.3.1** and **M5GFX 0.3.1** in Library Manager.
-4. Open [ArcReactor/ArcReactor.ino](ArcReactor/ArcReactor.ino).
-5. Select **Tools → Board → esp32 → M5StickCPlus**, choose the device port, and upload.
+1. Install the [Arduino IDE](https://www.arduino.cc/en/software).
+2. In **File → Preferences → Additional boards manager URLs** add
+   `https://espressif.github.io/arduino-esp32/package_esp32_index.json`.
+3. In **Tools → Board → Boards Manager** install **esp32** by Espressif Systems (compiled with **4.0.0**).
+4. In **Tools → Manage Libraries** install **M5Unified** (0.3.1 or later). It also installs **M5GFX** (0.3.1 or later).
+5. Open `ArcReactor/ArcReactor.ino`.
+6. Select **Tools → Board → esp32 → M5StickCPlus**, choose the port and click **Upload**.
 
-With Arduino CLI, from the repository root:
+With `arduino-cli`, from the repository root:
 
 ```sh
 arduino-cli compile -b esp32:esp32:m5stack_stickc_plus ArcReactor
+arduino-cli upload -b esp32:esp32:m5stack_stickc_plus -p COM5 ArcReactor
 ```
-
-The target frame interval is 33 ms. Actual frame rate has not been measured on
-hardware and depends on rendering and display transfer time. The desktop GIF
-is sampled at 25 fps; it is a simulation, not a recording of a physical device.
 
 ## Configuration
 
-Edit [Config.h](ArcReactor/Config.h):
+Everything is in [`ArcReactor/Config.h`](ArcReactor/Config.h):
 
-| Constant | Default | Meaning |
+| Setting | Default | Meaning |
 |---|---|---|
-| `RenderWidth` | `135` | Framebuffer width |
-| `RenderHeight` | `240` | Framebuffer height |
-| `FrameIntervalMs` | `33` | Minimum time between frames |
-| `Brightness` | `180` | Display backlight, 0–255 |
+| `FrameIntervalMs` | `33` | Minimum time between frames (~30 fps cap) |
+| `Brightness` | `200` | Display backlight, 0..255 |
+| `StartOnBoot` | `true` | Run the ignition sequence at power-up |
+| `ShowHud` | `true` | HUD visible at start |
+| `HoldMs` | `800` | Long press time |
+| `SoundEnabled` / `SoundVolume` | `true` / `96` | Buzzer effects and volume |
+| `TiltLighting` / `TiltGain` | `true` / `2.5` | Reflections follow the IMU, and how much |
+| `LowBatteryPercent` | `15` | Below this, and not charging: low power mode |
+| `Palettes` | 6 colors | Name and RGB of each color (add your own) |
 
-The renderer accepts dimensions from 64 to 320 and returns `false` on allocation
-failure. The default framebuffer uses 64,800 bytes; the cached 135 x 135 map uses
-145,800 bytes. Larger maps need substantially more RAM. Keep the defaults on a
-StickC Plus. The sketch shows an error if its geometry allocation fails.
+<p align="center">
+  <img src="docs/images/palettes.png" width="860" alt="The six colors">
+</p>
 
-To integrate with another display, call `begin(width, height)`, then
-`render(buffer, pixelCount, millis())`. The buffer must hold `width * height`
-native-endian RGB565 pixels. `render()` rejects null or undersized destinations.
-For M5GFX, the sketch enables `setSwapBytes(true)` before transferring the image.
-The renderer owns its cache; the caller owns the framebuffer.
+The renderer (`Reactor.h/.cpp`) and the HUD (`Hud.h/.cpp`) have no Arduino dependencies: give them an RGB565 buffer
+and they work with any display library.
 
-## Simulator and checks
+## Simulator
 
-On Windows, with CMake, Visual Studio C++ tools, and ImageMagick installed:
+`tools/simulator` compiles the real sketch on a PC against a fake `M5Unified.h` (screen in RAM, scripted buttons, IMU,
+battery and a silent buzzer), plays a scripted session and writes the GIF and PNGs above, inside a drawn M5StickC Plus.
+Needs CMake, a C++17 compiler and ImageMagick:
 
-```powershell
-.\tools\simulator\make_images.ps1
+```sh
+bash tools/simulator/make_images.sh
 ```
 
-This builds the renderer, runs its contract checks, executes the actual sketch
-with scripted buttons, and regenerates all images in this README.
-See [the simulator guide](tools/simulator/README.md) for individual commands and
-the shell script. Renderer checks cover invalid inputs, buffer bounds, animation
-changes, six-second periodicity, and different display sizes.
+The frame rate in the GIF is simulated time; the frame rate on the device has not been measured yet.
+See [tools/simulator/README.md](tools/simulator/README.md).
 
 ## Project structure
 
 ```text
-ArcReactor/          Arduino sketch, configuration, and portable renderer
-tools/simulator/    Host display adapter, frame capture, and image scripts
-tests/              Renderer contract checks
-docs/images/        Generated GIF and PNG previews
+ArcReactor/
+  ArcReactor.ino   setup/loop: buttons, IMU, battery, sound, display
+  Config.h         settings and color palettes
+  Reactor.h/.cpp   portable renderer and state machine (off, ignition, online, shutdown)
+  Hud.h/.cpp       read-out above and below the reactor, with a 3x5 pixel font
+tools/simulator/   PC simulator that generates docs/images
+docs/images/       GIF and screenshots
 ```
 
 ## License
 
-Copyright 2026 Luis Llamas. Licensed under [Apache-2.0](LICENSE).
-
-Made by [Luis Llamas](https://www.luisllamas.es).
+[Apache-2.0](LICENSE). Made by [Luis Llamas](https://www.luisllamas.es).
